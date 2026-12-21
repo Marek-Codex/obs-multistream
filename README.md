@@ -59,19 +59,19 @@ Supports **RTMP/RTMPS**, **WebRTC (WHIP)**, **SRT**, and **RIST** (auto-detected
 ## Installation
 
 ### Option A: Windows Installer (Recommended)
-1. Download **`obs-multistream-1.0.1-windows-x64-installer.exe`** from [Releases](https://github.com/Marek-Codex/obs-multistream/releases).
+1. Download **`obs-multistream-1.0.2-windows-x64-installer.exe`** from [Releases](https://github.com/Marek-Codex/obs-multistream/releases).
 2. Close OBS Studio and run the installer.
    - Checks if OBS is running, detects existing installs cleanly, and registers in Windows **Installed Apps** for easy updates/uninstall.
 
 ### Option B: Portable ZIP
-1. Download **`obs-multistream-1.0.1-windows-x64.zip`** from [Releases](https://github.com/Marek-Codex/obs-multistream/releases).
+1. Download **`obs-multistream-1.0.2-windows-x64.zip`** from [Releases](https://github.com/Marek-Codex/obs-multistream/releases).
 2. Close OBS, extract `obs-multistream` into `C:\ProgramData\obs-studio\plugins\`, and reopen OBS.
 
 ---
 
 ## Quick 3-Step Setup
 
-1. Open **`Docks → Multistream`** (or **`Tools → Multistream`**).
+1. Open **`Docks → Multistream`**.
 2. Click **`Add`**, pick your platform (or search across all 36), paste your server URL / stream key, and check the green pre-flight bar at the bottom.
 3. Click **`Add Destination`**, then just hit OBS's normal **Start Streaming** button (or use the card's inline **Start** button / **Start All**).
 

@@ -8,10 +8,6 @@
 #include <obs-module.h>
 #include <util/platform.h>
 
-#include <QAction>
-#include <QDockWidget>
-#include <QMainWindow>
-
 #include <string>
 
 OBS_DECLARE_MODULE()
@@ -27,7 +23,6 @@ namespace {
 OutputController *g_controller = nullptr;
 HotkeyManager *g_hotkeys = nullptr;
 MultistreamDock *g_dock = nullptr;
-QDockWidget *g_dock_wrapper = nullptr;
 
 std::string config_file_path()
 {
@@ -37,26 +32,12 @@ std::string config_file_path()
     return p + "config.json";
 }
 
-void show_dock()
-{
-    if (g_dock_wrapper) {
-        g_dock_wrapper->show();
-        g_dock_wrapper->raise();
-    }
-}
-
 void on_frontend_event(obs_frontend_event event, void *)
 {
     switch (event) {
     case OBS_FRONTEND_EVENT_FINISHED_LOADING: {
         g_dock = new MultistreamDock(g_controller, g_hotkeys, nullptr);
         obs_frontend_add_dock_by_id("obs-multistream-dock", obs_module_text("DockTitle"), g_dock);
-        if (auto *mw = static_cast<QMainWindow *>(obs_frontend_get_main_window())) {
-            g_dock_wrapper = mw->findChild<QDockWidget *>("obs-multistream-dock");
-        }
-        if (auto *act = static_cast<QAction *>(obs_frontend_add_tools_menu_qaction(obs_module_text("ToolsMenuItem")))) {
-            QObject::connect(act, &QAction::triggered, show_dock);
-        }
         break;
     }
     case OBS_FRONTEND_EVENT_STREAMING_STARTING:
@@ -75,7 +56,6 @@ void on_frontend_event(obs_frontend_event event, void *)
         break;
     case OBS_FRONTEND_EVENT_EXIT:
         if (g_controller) g_controller->stop_all();
-        g_dock_wrapper = nullptr;
         g_dock = nullptr;
         break;
     default:
@@ -98,7 +78,7 @@ bool obs_module_load(void)
     g_hotkeys->reload();
 
     obs_frontend_add_event_callback(on_frontend_event, nullptr);
-    blog(LOG_INFO, "[obs-multistream] Loaded v1.0.1 (Plexus Forge)");
+    blog(LOG_INFO, "[obs-multistream] Loaded v1.0.2 (Plexus Forge)");
     return true;
 }
 
@@ -113,7 +93,6 @@ void obs_module_unload(void)
     }
     delete g_controller;
     g_controller = nullptr;
-    g_dock_wrapper = nullptr;
     g_dock = nullptr;
     blog(LOG_INFO, "[obs-multistream] Unloaded.");
 }
