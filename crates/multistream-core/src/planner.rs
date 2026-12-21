@@ -202,6 +202,86 @@ fn canonical_share_key(parts: &[(&str, String)]) -> String {
         .join("|")
 }
 
+fn normalize_json_for_key(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return "{}".to_string();
+    }
+    match serde_json::from_str::<serde_json::Value>(trimmed) {
+        Ok(val) => serde_json::to_string(&val).unwrap_or_else(|_| trimmed.to_string()),
+        Err(_) => trimmed.to_string(),
+    }
+}
+
+/// Summary of encoder reuse and estimated total upload bitrate across enabled destinations.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreflightSummary {
+    pub destination_count: usize,
+    pub dedicated_video_encoders: usize,
+    pub borrowed_destinations: usize,
+    pub estimated_upload_kbps: u32,
+}
+
+/// Plans all enabled destinations and reports how many distinct video encoders and how much
+/// aggregate upload bitrate the current multistream configuration will consume.
+pub fn summarize_preflight(
+    configs: &[DestinationConfig],
+    snap: &ObsRuntimeSnapshot,
+) -> PreflightSummary {
+    use std::collections::BTreeMap;
+
+    let mut dedicated_br: BTreeMap<String, u32> = BTreeMap::new();
+    let mut borrowed_destinations = 0usize;
+    let mut destination_count = 0usize;
+    let mut upload_kbps = 0u32;
+
+    for cfg in configs.iter().filter(|c| c.enabled) {
+        let Ok(plan) = plan_launch(cfg, snap) else {
+            continue;
+        };
+        destination_count += 1;
+        match plan.video {
+            VideoPlan::BorrowMainVideo => {
+                borrowed_destinations += 1;
+                if let Some(ref mv) = snap.main_video {
+                    upload_kbps = upload_kbps.saturating_add(mv.bitrate_kbps);
+                }
+            }
+            VideoPlan::BorrowRecordingVideo => {
+                borrowed_destinations += 1;
+                if let Some(ref rv) = snap.recording_video {
+                    upload_kbps = upload_kbps.saturating_add(rv.bitrate_kbps);
+                }
+            }
+            VideoPlan::DedicatedVideo {
+                share_key,
+                bitrate_kbps,
+                ..
+            } => {
+                dedicated_br.entry(share_key).or_insert(bitrate_kbps);
+                upload_kbps = upload_kbps.saturating_add(bitrate_kbps);
+            }
+        }
+        match plan.audio {
+            AudioPlan::BorrowMainAudio { .. } => {
+                if let Some(ma) = snap.main_audio.first() {
+                    upload_kbps = upload_kbps.saturating_add(ma.bitrate_kbps);
+                }
+            }
+            AudioPlan::DedicatedAudio { bitrate_kbps, .. } => {
+                upload_kbps = upload_kbps.saturating_add(bitrate_kbps);
+            }
+        }
+    }
+
+    PreflightSummary {
+        destination_count,
+        dedicated_video_encoders: dedicated_br.len(),
+        borrowed_destinations,
+        estimated_upload_kbps: upload_kbps,
+    }
+}
+
 /// Validates a destination against current OBS runtime state and produces an
 /// encoder-sharing launch plan without mutating OBS's live encoders.
 pub fn plan_launch(
@@ -408,10 +488,14 @@ pub fn plan_launch(
                 cfg.encoder_id.trim().to_string()
             };
             let br = cfg.custom_bitrate_kbps.clamp(500, 51_000);
+            let apply_svc = cfg.protocol != Protocol::Rtmp;
+            let norm_json = normalize_json_for_key(&cfg.encoder_settings_json);
             let key = canonical_share_key(&[
                 ("proto", cfg.protocol.as_str().into()),
                 ("enc", enc_id.clone()),
-                ("json", cfg.encoder_settings_json.clone()),
+                ("br", br.to_string()),
+                ("svc", apply_svc.to_string()),
+                ("json", norm_json),
                 ("w", cfg.scaled_width.to_string()),
                 ("h", cfg.scaled_height.to_string()),
                 ("div", cfg.fps_divisor.max(1).to_string()),
@@ -426,7 +510,7 @@ pub fn plan_launch(
                 scaled_width: cfg.scaled_width,
                 scaled_height: cfg.scaled_height,
                 fps_divisor: cfg.fps_divisor.max(1),
-                apply_service_settings: cfg.protocol != Protocol::Rtmp,
+                apply_service_settings: apply_svc,
                 custom_settings_json: cfg.encoder_settings_json.clone(),
                 share_key: key,
                 note: "Custom encoder".to_string(),
@@ -971,5 +1055,96 @@ mod tests {
             }
             other => panic!("expected DedicatedVideo, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn custom_encoder_different_bitrates_produce_distinct_share_keys() {
+        let snap = standard_1080p_h264_snap();
+        let make = |id: &str, br: u32| DestinationConfig {
+            id: id.into(),
+            platform_id: "twitch".into(),
+            ingest_url: "rtmp://live.twitch.tv/app/".into(),
+            stream_key: "k".into(),
+            video_mode: VideoEncodingMode::CustomEncoder,
+            encoder_id: "obs_nvenc_h264_tex".into(),
+            encoder_settings_json: "{}".into(),
+            custom_bitrate_kbps: br,
+            ..Default::default()
+        };
+        let pa = plan_launch(&make("a", 6000), &snap).unwrap();
+        let pb = plan_launch(&make("b", 9000), &snap).unwrap();
+        match (pa.video, pb.video) {
+            (
+                VideoPlan::DedicatedVideo { share_key: ka, .. },
+                VideoPlan::DedicatedVideo { share_key: kb, .. },
+            ) => assert_ne!(ka, kb, "different custom bitrates must not share an encoder"),
+            _ => panic!("expected DedicatedVideo for both"),
+        }
+    }
+
+    #[test]
+    fn custom_encoder_equivalent_json_whitespace_shares_encoder_key() {
+        let snap = standard_1080p_h264_snap();
+        let make = |id: &str, json: &str| DestinationConfig {
+            id: id.into(),
+            platform_id: "twitch".into(),
+            ingest_url: "rtmp://live.twitch.tv/app/".into(),
+            stream_key: "k".into(),
+            video_mode: VideoEncodingMode::CustomEncoder,
+            encoder_id: "obs_nvenc_h264_tex".into(),
+            encoder_settings_json: json.into(),
+            custom_bitrate_kbps: 6000,
+            ..Default::default()
+        };
+        let pa = plan_launch(&make("a", r#"{"preset":"p5","bf":2}"#), &snap).unwrap();
+        let pb = plan_launch(&make("b", r#"{ "bf": 2, "preset": "p5" }"#), &snap).unwrap();
+        match (pa.video, pb.video) {
+            (
+                VideoPlan::DedicatedVideo { share_key: ka, .. },
+                VideoPlan::DedicatedVideo { share_key: kb, .. },
+            ) => assert_eq!(ka, kb),
+            _ => panic!("expected DedicatedVideo for both"),
+        }
+    }
+
+    #[test]
+    fn preflight_summary_deduplicates_shared_encoders_and_totals_bitrate() {
+        let snap = standard_1080p_h264_snap();
+        let dests = vec![
+            DestinationConfig {
+                id: "tw".into(),
+                enabled: true,
+                platform_id: "twitch".into(),
+                ingest_url: "rtmp://live.twitch.tv/app/".into(),
+                stream_key: "k1".into(),
+                video_mode: VideoEncodingMode::CustomBitrate,
+                custom_bitrate_kbps: 4500,
+                ..Default::default()
+            },
+            DestinationConfig {
+                id: "rb".into(),
+                enabled: true,
+                platform_id: "rumble".into(),
+                ingest_url: "rtmp://live.rumble.com/live/".into(),
+                stream_key: "k2".into(),
+                video_mode: VideoEncodingMode::CustomBitrate,
+                custom_bitrate_kbps: 4500,
+                ..Default::default()
+            },
+            DestinationConfig {
+                id: "yt".into(),
+                enabled: true,
+                platform_id: "youtube".into(),
+                ingest_url: "rtmps://a.rtmps.youtube.com:443/live2/".into(),
+                stream_key: "k3".into(),
+                video_mode: VideoEncodingMode::ShareMainStream,
+                ..Default::default()
+            },
+        ];
+        let summary = summarize_preflight(&dests, &snap);
+        assert_eq!(summary.destination_count, 3);
+        assert_eq!(summary.dedicated_video_encoders, 1);
+        assert_eq!(summary.borrowed_destinations, 1);
+        assert!(summary.estimated_upload_kbps >= 4500 + 4500 + 6000);
     }
 }

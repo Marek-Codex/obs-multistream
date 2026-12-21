@@ -10,8 +10,8 @@ pub use config::{
 };
 pub use planner::{
     format_stop_reason, plan_launch, platform_allows_video_codec, suggested_video_bitrate_kbps,
-    AudioEncoderInfo, AudioPlan, EncoderInfo, LaunchPlan, ObsRuntimeSnapshot, VideoPlan,
-    VodTrackStatus,
+    summarize_preflight, AudioEncoderInfo, AudioPlan, EncoderInfo, LaunchPlan, ObsRuntimeSnapshot,
+    PreflightSummary, VideoPlan, VodTrackStatus,
 };
 pub use platforms::{find_platform, PlatformDef, PLATFORMS};
 pub use svg::{compile_svg_path, ui_icon, PathOp, SvgError};

@@ -418,7 +418,7 @@ void MultistreamDock::on_about()
     auto *ttl = new QLabel("OBS Multistream", card);
     ttl->setStyleSheet(QString("font-size: 16px; font-weight: 700; color: %1; background: transparent; border: none;")
                            .arg(PlexusUi::css(t.accent)));
-    auto *pill = new QLabel(QString::fromUtf8("v1.0.2 \xc2\xb7 Plexus Forge"), card);
+    auto *pill = new QLabel(QString::fromUtf8("v1.0.3 \xc2\xb7 Plexus Forge"), card);
     pill->setStyleSheet(PlexusUi::pillStyle(t.accent));
     head->addWidget(ttl);
     head->addStretch();
