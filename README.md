@@ -36,7 +36,7 @@ Plug-and-play out of the box, with the levers tucked cleanly behind collapsible 
 - **Optional per-destination controls** — Start delay (`0–60 s`), dedicated scene override (refcounted `obs_view_t` lease pool), custom resolution/FPS divisor, custom encoder properties, RTMP auth, and non-destructive SRT query editing (`streamid`, `passphrase`, `latency`, `mode`).
 - **Live pre-flight & telemetry** — Shows zero-copy vs. dedicated encode status before you save, plus aggregate live bitrate (`● 2 LIVE · 12.1 Mbps`), dropped frames, congestion warnings, and uptime on every card.
 - **Hotkeys & safe config** — Per-destination and global Start/Stop All hotkeys, one-click **Duplicate**, **shareable template export** (strips stream keys, auth passwords, and SRT passphrases), and atomic `.tmp` + `.bak` saves with a read-only lock if a config file is ever corrupted.
-- **Native OBS 33 look & zero DLL soup** — Adapts cleanly to OBS's `Yami`, `Dark`, `Acri`, `Rachni`, and `Light` themes. Under **1 MB** total with **zero `Qt6Svg.dll`** (all brand icons are compiled single-path vectors rendered via `QPainterPath`).
+- **Plexus Forge Signature UI & zero DLL soup** — Consistent Plexus Forge cards, pills, and vector icons tuned for OBS 33 `Yami` dark and light themes. Under **1 MB** total with **zero `Qt6Svg.dll`** (all brand icons are compiled single-path vectors rendered via `QPainterPath`).
 
 ---
 
@@ -59,12 +59,12 @@ Supports **RTMP/RTMPS**, **WebRTC (WHIP)**, **SRT**, and **RIST** (auto-detected
 ## Installation
 
 ### Option A: Windows Installer (Recommended)
-1. Download **`obs-multistream-1.0.0-windows-x64-installer.exe`** from [Releases](https://github.com/Marek-Codex/obs-multistream/releases).
+1. Download **`obs-multistream-1.0.1-windows-x64-installer.exe`** from [Releases](https://github.com/Marek-Codex/obs-multistream/releases).
 2. Close OBS Studio and run the installer.
    - Checks if OBS is running, detects existing installs cleanly, and registers in Windows **Installed Apps** for easy updates/uninstall.
 
 ### Option B: Portable ZIP
-1. Download **`obs-multistream-1.0.0-windows-x64.zip`** from [Releases](https://github.com/Marek-Codex/obs-multistream/releases).
+1. Download **`obs-multistream-1.0.1-windows-x64.zip`** from [Releases](https://github.com/Marek-Codex/obs-multistream/releases).
 2. Close OBS, extract `obs-multistream` into `C:\ProgramData\obs-studio\plugins\`, and reopen OBS.
 
 ---

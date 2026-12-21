@@ -109,8 +109,7 @@ void DestinationCard::build_ui()
         dest_["enabled"] = on;
         if (!on && controller_) controller_->stop_destination(id_, false);
         const QString payload = QString::fromUtf8(QJsonDocument(dest_).toJson(QJsonDocument::Compact));
-        const QJsonObject res = QJsonDocument::fromJson(
-            SvgIcon::take_str(multistream_config_upsert_json(payload.toUtf8().constData())).toUtf8()).object();
+        const QJsonObject res = SvgIcon::parse_json_obj(multistream_config_upsert_json(payload.toUtf8().constData()));
         if (!res["ok"].toBool()) {
             QMessageBox::warning(this, "Save failed", res["error"].toString("Could not save destination."));
         }

@@ -98,7 +98,7 @@ bool obs_module_load(void)
     g_hotkeys->reload();
 
     obs_frontend_add_event_callback(on_frontend_event, nullptr);
-    blog(LOG_INFO, "[obs-multistream] Loaded v1.0.0 (Plexus Forge)");
+    blog(LOG_INFO, "[obs-multistream] Loaded v1.0.1 (Plexus Forge)");
     return true;
 }
 

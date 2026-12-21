@@ -319,8 +319,7 @@ void MultistreamDock::on_move(const QString &id, int delta)
 
 void MultistreamDock::on_duplicate(const QString &id)
 {
-    const QJsonObject res = QJsonDocument::fromJson(
-        SvgIcon::take_str(multistream_config_duplicate(id.toUtf8().constData())).toUtf8()).object();
+    const QJsonObject res = SvgIcon::parse_json_obj(multistream_config_duplicate(id.toUtf8().constData()));
     if (!res["ok"].toBool()) {
         QMessageBox::warning(this, "Duplicate failed", res["error"].toString("Could not duplicate destination."));
         return;
@@ -344,8 +343,7 @@ void MultistreamDock::on_remove(const QString &id)
         return;
     }
     if (controller_) controller_->stop_destination(id.toStdString(), true);
-    const QJsonObject res = QJsonDocument::fromJson(
-        SvgIcon::take_str(multistream_config_remove(id.toUtf8().constData())).toUtf8()).object();
+    const QJsonObject res = SvgIcon::parse_json_obj(multistream_config_remove(id.toUtf8().constData()));
     if (!res["ok"].toBool()) {
         QMessageBox::warning(this, "Remove failed", res["error"].toString("Could not remove destination."));
         return;
@@ -387,8 +385,7 @@ void MultistreamDock::on_import()
                               "Importing replaces your current destination list. Continue?") != QMessageBox::Yes) {
         return;
     }
-    const QJsonObject res = QJsonDocument::fromJson(
-        SvgIcon::take_str(multistream_config_import_json(data.constData())).toUtf8()).object();
+    const QJsonObject res = SvgIcon::parse_json_obj(multistream_config_import_json(data.constData()));
     if (!res["ok"].toBool()) {
         QMessageBox::warning(this, "Import failed", res["error"].toString("Invalid export file."));
         return;
@@ -402,32 +399,53 @@ void MultistreamDock::on_about()
     auto *dlg = new QDialog(static_cast<QWidget *>(obs_frontend_get_main_window()));
     dlg->setWindowTitle("About OBS Multistream");
     dlg->setAttribute(Qt::WA_DeleteOnClose);
-    dlg->setFixedWidth(400);
+    dlg->setFixedWidth(440);
 
-    auto *lay = new QVBoxLayout(dlg);
-    lay->setContentsMargins(18, 16, 18, 16);
+    auto *outer = new QVBoxLayout(dlg);
+    outer->setContentsMargins(16, 14, 16, 14);
+    outer->setSpacing(10);
+
+    auto *card = new QFrame(dlg);
+    card->setObjectName("msAboutCard");
+    card->setFrameShape(QFrame::NoFrame);
+    card->setAttribute(Qt::WA_StyledBackground, true);
+    card->setStyleSheet(PlexusUi::cardFrameStyle("msAboutCard"));
+    auto *lay = new QVBoxLayout(card);
+    lay->setContentsMargins(16, 14, 16, 14);
     lay->setSpacing(10);
 
-    auto *ttl = new QLabel("OBS Multistream v1.0.0", dlg);
-    ttl->setStyleSheet(QString("font-size: 16px; font-weight: 700; color: %1; background: transparent;").arg(PlexusUi::css(t.accent)));
+    auto *head = new QHBoxLayout;
+    auto *ttl = new QLabel("OBS Multistream", card);
+    ttl->setStyleSheet(QString("font-size: 16px; font-weight: 700; color: %1; background: transparent; border: none;")
+                           .arg(PlexusUi::css(t.accent)));
+    auto *pill = new QLabel(QString::fromUtf8("v1.0.1 \xc2\xb7 Plexus Forge"), card);
+    pill->setStyleSheet(PlexusUi::pillStyle(t.accent));
+    head->addWidget(ttl);
+    head->addStretch();
+    head->addWidget(pill);
+    lay->addLayout(head);
+
     auto *body = new QLabel(
         "Zero-copy multistreaming for OBS Studio 33+ across 36 platforms over RTMP/RTMPS, WebRTC (WHIP), SRT, and RIST.<br><br>"
         "Shares OBS's main stream encoder (or recording encoder) by default for zero extra encoding cost, "
         "automatically falls back to GPU H.264 when a platform needs it, follows Twitch's VOD track, "
-        "mirrors Auto-Reconnect & Stream Delay, and pools identical dedicated encodes.<br><br>"
+        "mirrors Auto-Reconnect &amp; Stream Delay, and pools identical dedicated encodes.<br><br>"
         "<b>Built by MarekCodex (Plexus Forge) for the Codex Plexus community</b><br>"
         "<a href=\"https://marekcodex.tv\">marekcodex.tv</a> &middot; "
         "<a href=\"https://twitch.tv/marekcodex\">Twitch</a> &middot; "
         "<a href=\"https://ko-fi.com/marekcodex\">Ko-fi</a> &middot; "
         "<a href=\"https://github.com/Marek-Codex\">GitHub</a>",
-        dlg);
+        card);
     body->setWordWrap(true);
     body->setOpenExternalLinks(true);
+    body->setStyleSheet("background: transparent; border: none;");
+    lay->addWidget(body);
+
     auto *close_btn = new QPushButton("Close", dlg);
+    close_btn->setFixedHeight(28);
     close_btn->setStyleSheet(PlexusUi::accentButtonStyle());
     connect(close_btn, &QPushButton::clicked, dlg, &QDialog::accept);
-    lay->addWidget(ttl);
-    lay->addWidget(body);
-    lay->addWidget(close_btn, 0, Qt::AlignRight);
+    outer->addWidget(card);
+    outer->addWidget(close_btn, 0, Qt::AlignRight);
     dlg->exec();
 }

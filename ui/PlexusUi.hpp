@@ -127,6 +127,21 @@ inline QString chipStyle(const QColor &color)
         .arg(css(color), rgba(color, 38));
 }
 
+inline QString pillStyle(const QColor &color)
+{
+    return QString(
+               "font-size: 10px; font-weight: 700; border: 1px solid %2; border-radius: 4px; "
+               "padding: 2px 7px; margin: 0px; color: %1; background: %3;")
+        .arg(css(color), rgba(color, 110), rgba(color, 34));
+}
+
+inline QString cardFrameStyle(const QString &obj_name, bool sunken = false)
+{
+    const Tokens t = tokens();
+    return QString("#%1 { background: %2; border: 1px solid %3; border-radius: 6px; }")
+        .arg(obj_name, css(sunken ? t.sunken : t.card), css(t.line));
+}
+
 inline QString cardStyle(const QColor &stripe, bool highlight = false)
 {
     const Tokens t = tokens();
