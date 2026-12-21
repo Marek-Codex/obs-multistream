@@ -1,0 +1,226 @@
+#pragma once
+
+#include <QAbstractItemView>
+#include <QApplication>
+#include <QColor>
+#include <QComboBox>
+#include <QFormLayout>
+#include <QPalette>
+#include <QSizePolicy>
+#include <QString>
+
+namespace PlexusUi {
+
+struct Tokens {
+    bool dark = true;
+    QColor surface, card, sunken, hover, line, lineStrong;
+    QColor text, muted, faint;
+    QColor accent, onAccent;
+    QColor ok, warn, err;
+};
+
+inline QColor mix(const QColor &a, const QColor &b, qreal t)
+{
+    const qreal u = 1.0 - t;
+    return QColor::fromRgbF(
+        a.redF() * u + b.redF() * t,
+        a.greenF() * u + b.greenF() * t,
+        a.blueF() * u + b.blueF() * t);
+}
+
+inline QString css(const QColor &c) { return c.name(QColor::HexRgb); }
+
+inline QString rgba(const QColor &c, int alpha)
+{
+    return QString("rgba(%1,%2,%3,%4)").arg(c.red()).arg(c.green()).arg(c.blue()).arg(alpha);
+}
+
+inline Tokens tokens()
+{
+    const QPalette p = qApp ? qApp->palette() : QPalette();
+    const QColor window = p.color(QPalette::Window);
+    const QColor text = p.color(QPalette::WindowText);
+
+    // On Windows, qApp->palette() can report a light system palette even while
+    // OBS 33 applies a dark QSS theme (Yami, Dark, Acri, Rachni).
+    bool qss_dark = false;
+    if (qApp) {
+        const QString ss = qApp->styleSheet().toLower();
+        if (ss.contains("#272a33") || ss.contains("#1d1f26") || ss.contains("#1f1e1f") ||
+            ss.contains("#2b2e38") || ss.contains("#23262e") || ss.contains("#2e2f37")) {
+            qss_dark = true;
+        }
+    }
+
+    Tokens t;
+    t.dark = qss_dark || (window.lightness() < 128) || (text.lightness() > window.lightness());
+
+    if (t.dark) {
+        if (window.lightness() >= 128) {
+            // Exact OBS 33 Yami dark theme anchors
+            t.surface = QColor("#272A33");
+            t.card = QColor("#303440");
+            t.sunken = QColor("#1D1F26");
+            t.hover = QColor("#3C404D");
+            t.line = QColor("#464B59");
+            t.lineStrong = QColor("#5B6273");
+            t.text = QColor("#FFFFFF");
+            t.muted = QColor("#B4B4B4");
+            t.faint = QColor("#7F8699");
+        } else {
+            t.surface = window;
+            t.card = mix(window, text, 0.06);
+            t.sunken = mix(window, QColor(0, 0, 0), 0.24);
+            t.hover = mix(window, text, 0.12);
+            t.line = mix(window, text, 0.18);
+            t.lineStrong = mix(window, text, 0.34);
+            t.text = text;
+            t.muted = mix(text, window, 0.32);
+            t.faint = mix(text, window, 0.54);
+        }
+        // Plexus Forge palette (dark)
+        t.accent = QColor("#3CA0FF");
+        t.onAccent = QColor("#0C2745");
+        t.ok = QColor("#47D7B2");
+        t.warn = QColor("#E9A93F");
+        t.err = QColor("#F06B6B");
+    } else {
+        t.surface = window;
+        t.card = mix(window, text, 0.03);
+        t.sunken = mix(window, QColor(0, 0, 0), 0.05);
+        t.hover = mix(window, text, 0.08);
+        t.line = mix(window, text, 0.20);
+        t.lineStrong = mix(window, text, 0.36);
+        t.text = text;
+        t.muted = mix(text, window, 0.38);
+        t.faint = mix(text, window, 0.56);
+        // Plexus Forge palette (light)
+        t.accent = QColor("#0F62C4");
+        t.onAccent = QColor("#FFFFFF");
+        t.ok = QColor("#0E8F73");
+        t.warn = QColor("#96600A");
+        t.err = QColor("#B92B2B");
+    }
+    return t;
+}
+
+inline QString mutedStyle(int px = 11)
+{
+    return QString("color: %1; font-size: %2px; background: transparent; border: none; padding: 0px; margin: 0px;")
+        .arg(css(tokens().muted))
+        .arg(px);
+}
+
+inline QString statusStyle(const QColor &color, int px = 11, bool bold = false)
+{
+    return QString("color: %1; font-size: %2px; font-weight: %3; background: transparent; border: none; padding: 0px; margin: 0px;")
+        .arg(css(color))
+        .arg(px)
+        .arg(bold ? "600" : "400");
+}
+
+inline QString chipStyle(const QColor &color)
+{
+    return QString(
+               "font-size: 9px; font-weight: 700; border: none; border-radius: 3px; "
+               "padding: 1px 4px; margin: 0px; color: %1; background: %2;")
+        .arg(css(color), rgba(color, 38));
+}
+
+inline QString cardStyle(const QColor &stripe, bool highlight = false)
+{
+    const Tokens t = tokens();
+    const QColor border = highlight ? stripe : t.line;
+    const QColor hover_border = highlight ? stripe : t.lineStrong;
+    return QString(
+               "#msCard { background: %1; border: 1px solid %2; border-left: 3px solid %3; border-radius: 6px; margin: 0px; padding: 0px; }"
+               "#msCard:hover { border-color: %4; border-left-color: %3; }")
+        .arg(css(t.card), css(border), css(stripe), css(hover_border));
+}
+
+inline QString cardCheckboxStyle()
+{
+    return QString(
+        "QCheckBox { margin: 0px; padding: 0px; spacing: 0px; background: transparent; }");
+}
+
+inline QString accentButtonStyle()
+{
+    const Tokens t = tokens();
+    return QString(
+               "QPushButton { background-color: %1; color: %2; font-weight: 700; border-radius: 4px; "
+               "padding: 4px 14px; margin: 0px; border: none; min-width: 0px; min-height: 0px; max-height: none; height: auto; outline: none; }"
+               "QPushButton:hover { background-color: %3; }"
+               "QPushButton:disabled { background-color: %4; color: %5; }")
+        .arg(css(t.accent), css(t.onAccent), css(t.accent.lighter(115)), css(t.hover), css(t.faint));
+}
+
+inline QString compactActionButtonStyle()
+{
+    const Tokens t = tokens();
+    return QString(
+               "QPushButton { background-color: %1; color: %2; font-size: 11px; font-weight: 600; "
+               "border: 1px solid %3; border-radius: 4px; padding: 0px 10px; margin: 0px; "
+               "min-width: 0px; min-height: 0px; max-height: none; height: auto; outline: none; }"
+               "QPushButton:hover { background-color: %4; border-color: %5; }"
+               "QPushButton:disabled { color: %6; background: transparent; border-color: %7; }")
+        .arg(css(t.hover), css(t.text), css(t.line), css(t.line), css(t.lineStrong), css(t.faint), css(t.line));
+}
+
+inline QString tintButtonStyle(const QColor &color)
+{
+    const Tokens t = tokens();
+    return QString(
+               "QPushButton { color: %1; background: %2; border: 1px solid %3; border-radius: 4px; "
+               "padding: 2px 8px; margin: 0px; font-size: 11px; font-weight: 600; "
+               "min-width: 0px; min-height: 0px; max-height: none; height: auto; outline: none; }"
+               "QPushButton:hover { background: %4; border-color: %1; }"
+               "QPushButton:disabled { color: %5; background: transparent; border-color: %6; }")
+        .arg(css(color), rgba(color, 28), rgba(color, 96), rgba(color, 54), css(t.faint), css(t.line));
+}
+
+inline QString iconButtonStyle()
+{
+    const Tokens t = tokens();
+    return QString(
+               "QPushButton { background: transparent; border: 1px solid transparent; border-radius: 4px; "
+               "padding: 0px; margin: 0px; color: %1; min-width: 0px; min-height: 0px; max-height: none; height: auto; outline: none; }"
+               "QPushButton:hover { background: %2; border-color: %3; color: %4; }"
+               "QPushButton:disabled { color: %5; }")
+        .arg(css(t.muted), css(t.hover), css(t.line), css(t.text), css(t.faint));
+}
+
+inline QString toolButtonStyle()
+{
+    const Tokens t = tokens();
+    return QString(
+               "QToolButton { background: transparent; border: 1px solid transparent; border-radius: 4px; "
+               "padding: 0px; margin: 0px; min-width: 0px; min-height: 0px; max-height: none; height: auto; outline: none; }"
+               "QToolButton:hover { background: %1; border-color: %2; }"
+               "QToolButton:pressed { background: %2; }"
+               "QToolButton::menu-indicator { image: none; width: 0px; height: 0px; }")
+        .arg(css(t.hover), css(t.line));
+}
+
+inline QFormLayout *make_form(QWidget *parent = nullptr)
+{
+    auto *f = new QFormLayout(parent);
+    f->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    f->setFormAlignment(Qt::AlignLeft | Qt::AlignTop);
+    f->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
+    f->setHorizontalSpacing(14);
+    f->setVerticalSpacing(9);
+    return f;
+}
+
+inline void configure_combo(QComboBox *cb, int min_popup_width = 0)
+{
+    cb->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    cb->setMinimumContentsLength(18);
+    cb->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    if (min_popup_width > 0 && cb->view()) {
+        cb->view()->setMinimumWidth(min_popup_width);
+    }
+}
+
+} // namespace PlexusUi
