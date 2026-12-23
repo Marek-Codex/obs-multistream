@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.0.3"
+  #define AppVersion "1.0.4"
 #endif
 #ifndef StageRoot
   #define StageRoot "..\dist\stage"
@@ -34,7 +34,7 @@ OutputDir={#OutputDir}
 OutputBaseFilename=obs-multistream-{#AppVersion}-windows-x64-installer
 
 [Files]
-Source: "{#StageRoot}\obs-multistream\bin\64bit\obs-multistream.dll"; DestDir: "{commonappdata}\obs-studio\plugins\obs-multistream\bin\64bit"; Flags: ignoreversion
+Source: "{#StageRoot}\obs-multistream\obs-multistream.dll"; DestDir: "{commonappdata}\obs-studio\plugins\obs-multistream"; Flags: ignoreversion
 Source: "{#StageRoot}\obs-multistream\data\locale\en-US.ini"; DestDir: "{commonappdata}\obs-studio\plugins\obs-multistream\data\locale"; Flags: ignoreversion
 Source: "{#StageRoot}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
@@ -80,17 +80,39 @@ begin
   Result := True;
 end;
 
+procedure CleanupLegacyPlugin(PluginDir, DllName: String);
+var
+  LegacyBin: String;
+  BinDir: String;
+begin
+  if not FileExists(PluginDir + '\' + DllName) then
+    Exit;
+
+  LegacyBin := PluginDir + '\bin\64bit';
+  if FileExists(LegacyBin + '\' + DllName) then
+    DeleteFile(LegacyBin + '\' + DllName);
+  if DirExists(LegacyBin) then
+    RemoveDir(LegacyBin);
+  BinDir := PluginDir + '\bin';
+  if DirExists(BinDir) then
+    RemoveDir(BinDir);
+  if FileExists(PluginDir + '\LICENSE') then
+    DeleteFile(PluginDir + '\LICENSE');
+end;
+
 function InitializeSetup(): Boolean;
 var
   ExistingVer: String;
   UninstallKey: String;
-  ManualDll: String;
+  NewDll: String;
+  LegacyDll: String;
 begin
   Result := WaitForObsClosed('installing', WizardSilent());
   if not Result then Exit;
 
   UninstallKey := 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{5A1E73D2-8C44-4B19-9F60-3D7C2A8E4101}_is1';
-  ManualDll := ExpandConstant('{commonappdata}\obs-studio\plugins\obs-multistream\bin\64bit\obs-multistream.dll');
+  NewDll := ExpandConstant('{commonappdata}\obs-studio\plugins\obs-multistream\obs-multistream.dll');
+  LegacyDll := ExpandConstant('{commonappdata}\obs-studio\plugins\obs-multistream\bin\64bit\obs-multistream.dll');
 
   if RegQueryStringValue(HKLM, UninstallKey, 'DisplayVersion', ExistingVer) then
   begin
@@ -108,7 +130,7 @@ begin
       end;
     end;
   end
-  else if FileExists(ManualDll) and (not WizardSilent()) then
+  else if (FileExists(NewDll) or FileExists(LegacyDll)) and (not WizardSilent()) then
   begin
     if MsgBox(
       'An existing manual installation of OBS Multistream was detected.' + #13#10 + #13#10 +
@@ -121,6 +143,12 @@ begin
       Exit;
     end;
   end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    CleanupLegacyPlugin(ExpandConstant('{commonappdata}\obs-studio\plugins\obs-multistream'), 'obs-multistream.dll');
 end;
 
 function InitializeUninstall(): Boolean;

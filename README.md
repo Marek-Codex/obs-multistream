@@ -59,13 +59,17 @@ Supports **RTMP/RTMPS**, **WebRTC (WHIP)**, **SRT**, and **RIST** (auto-detected
 ## Installation
 
 ### Option A: Windows Installer (Recommended)
-1. Download **`obs-multistream-1.0.3-windows-x64-installer.exe`** from [Releases](https://github.com/Marek-Codex/obs-multistream/releases).
+1. Download **`obs-multistream-1.0.4-windows-x64-installer.exe`** from [Releases](https://github.com/Marek-Codex/obs-multistream/releases).
 2. Close OBS Studio and run the installer.
    - Checks if OBS is running, detects existing installs cleanly, and registers in Windows **Installed Apps** for easy updates/uninstall.
 
 ### Option B: Portable ZIP
-1. Download **`obs-multistream-1.0.3-windows-x64.zip`** from [Releases](https://github.com/Marek-Codex/obs-multistream/releases).
-2. Close OBS, extract `obs-multistream` into `C:\ProgramData\obs-studio\plugins\`, and reopen OBS.
+1. Download **`obs-multistream-1.0.4-windows-x64.zip`** from [Releases](https://github.com/Marek-Codex/obs-multistream/releases).
+2. Close OBS Studio and extract the `obs-multistream` folder into:
+   - **Standard Windows OBS:** `C:\ProgramData\obs-studio\plugins\` → `C:\ProgramData\obs-studio\plugins\obs-multistream\obs-multistream.dll` + `data\`
+   - **Portable OBS (`portable_mode` / `--portable`):** `<OBS root>\plugins\` *(portable OBS ignores `ProgramData`)*
+3. If upgrading via ZIP from an older release, delete any legacy `obs-multistream\bin\64bit\` folder after extracting so OBS loads only the new flattened DLL without a legacy warning.
+4. Reopen OBS Studio.
 
 ---
 
